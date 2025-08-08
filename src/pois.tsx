@@ -1,9 +1,8 @@
 import Text from "ol/style/Text";
-import pois from "./data/amenities.json";
 import CircleStyle from "ol/style/Circle";
 import Cluster from "ol/source/Cluster";
 import GeoJSON from "ol/format/GeoJSON";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Feature, Map } from "ol";
 import VectorSource from "ol/source/Vector";
 import VectorLayer from "ol/layer/Vector";
@@ -11,17 +10,26 @@ import Style from "ol/style/Style";
 import Stroke from "ol/style/Stroke";
 import Fill from "ol/style/Fill";
 import { Pixel } from "ol/pixel";
+import { FeatureCollection, Point } from "geojson";
 
 export type PoiGroup = "food" | "basics" | "transport";
 
 export function usePois(
   map: Map | null,
+  pois: FeatureCollection<Point>,
   visibleGroups: Record<PoiGroup, boolean>
-): { getPoisAtPixel: (pixel: Pixel) => Feature[] } {
-  const features = new GeoJSON().readFeatures(pois, {
-    dataProjection: "EPSG:4326",
-    featureProjection: "EPSG:3006",
-  });
+): {
+  getPoisAtPixel: (pixel: Pixel) => Feature[];
+  setSelectedPoi: (poi: Feature | null) => void;
+} {
+  const features = useMemo(
+    () =>
+      new GeoJSON().readFeatures(pois, {
+        dataProjection: "EPSG:4326",
+        featureProjection: "EPSG:3006",
+      }),
+    [pois]
+  );
   const source = useMemo(() => new VectorSource(), []);
   useEffect(() => {
     const filteredFeatures = features.filter(
@@ -30,7 +38,8 @@ export function usePois(
     );
     source.clear();
     source.addFeatures(filteredFeatures);
-  });
+  }, [features, source, visibleGroups]);
+  const selectedPoi = useRef<Feature | null>();
   const layer = useMemo(() => {
     const cluster = new Cluster({ source });
 
@@ -42,10 +51,13 @@ export function usePois(
         if (!size || size === 1) {
           const amenity =
             (features[0].get("amenity") as string | null) || "generic";
-          poiStyle.getText()?.setText(icon[amenity] || icon["generic"]);
-          return poiStyle;
+          const style =
+            selectedPoi.current === feature ? selectedPoiStyle : poiStyle;
+          style.getText()?.setText(icon[amenity] || icon["generic"]);
+          return style;
         }
-        const style = clusterStyle;
+        const style =
+          selectedPoi.current === feature ? selectedClusterStyle : clusterStyle;
         style.getText()?.setText(size.toString());
         return style;
       },
@@ -67,6 +79,10 @@ export function usePois(
         (map?.getFeaturesAtPixel(pixel, {
           layerFilter: (mapLayer) => mapLayer === layer,
         }) as Feature[]) || [],
+      setSelectedPoi: (poi) => {
+        selectedPoi.current = poi;
+        layer.changed();
+      },
     }),
     [layer, map]
   );
@@ -115,6 +131,19 @@ const poiStyle = new Style({
     font: "normal 12px FontAwesome",
   }),
 });
+const selectedPoiStyle = new Style({
+  image: new CircleStyle({
+    radius: 12,
+    stroke: new Stroke({ color: "red", width: 2 }),
+    fill: new Fill({ color: "yellow" }),
+  }),
+  text: new Text({
+    fill: new Fill({
+      color: "#000",
+    }),
+    font: "normal 11px FontAwesome",
+  }),
+});
 const clusterStyle = new Style({
   image: new CircleStyle({
     radius: 10,
@@ -127,6 +156,26 @@ const clusterStyle = new Style({
   }),
   text: new Text({
     offsetX: 1,
+    font: "normal 11px SansSerif",
+    fill: new Fill({
+      color: "#fff",
+    }),
+  }),
+});
+const selectedClusterStyle = new Style({
+  image: new CircleStyle({
+    radius: 12,
+    stroke: new Stroke({
+      color: "#fff",
+      width: 2,
+    }),
+    fill: new Fill({
+      color: [0x33, 0x99, 0xcc, 192],
+    }),
+  }),
+  text: new Text({
+    offsetX: 1,
+    font: "bold 12px SansSerif",
     fill: new Fill({
       color: "#fff",
     }),

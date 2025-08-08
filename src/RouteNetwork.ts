@@ -3,7 +3,6 @@ import VectorSource from "ol/source/Vector";
 import GeoJSON from "ol/format/GeoJSON";
 import LineString from "ol/geom/LineString";
 
-import routeData from "./data/skaneleden.json";
 import Feature, { FeatureLike } from "ol/Feature";
 import { Pixel } from "ol/pixel";
 import Map from "ol/Map";
@@ -12,30 +11,36 @@ import { Coordinate } from "ol/coordinate";
 import RBush from "rbush";
 import knn from "rbush-knn";
 import { outlinedStyle } from "./map-style";
+import {
+  FeatureCollection,
+  LineString as GeoJSONLineString,
+  Feature as GeoJSONFeature,
+  Point as GeoJSONPoint,
+} from "geojson";
 
 const routeColor = "#4466aa";
 const highlightColor = "#ff4422";
 
-type GeoJSONPoint = {
-  type: "Point";
-  coordinates: Coordinate;
-};
+// type GeoJSONPoint = {
+//   type: "Point";
+//   coordinates: Coordinate;
+// };
 
-type GeoJSONLineString = {
-  type: "LineString";
-  coordinates: Coordinate[];
-};
+// type GeoJSONLineString = {
+//   type: "LineString";
+//   coordinates: Coordinate[];
+// };
 
-type GeoJSONFeature<T> = {
-  type: "Feature";
-  properties: Record<string, unknown>;
-  geometry: T;
-};
+// type GeoJSONFeature<T> = {
+//   type: "Feature";
+//   properties: Record<string, unknown>;
+//   geometry: T;
+// };
 
-type FeatureCollection<T> = {
-  type: "FeatureCollection";
-  features: GeoJSONFeature<T>[];
-};
+// type FeatureCollection<T> = {
+//   type: "FeatureCollection";
+//   features: GeoJSONFeature<T>[];
+// };
 
 export default class RouteNetwork {
   source: VectorSource<LineString>;
@@ -44,7 +49,7 @@ export default class RouteNetwork {
   pathFinder: PathFinder<void, Record<string, unknown>>;
   coordinatesIndex: CoordinateRBush;
 
-  constructor() {
+  constructor(routeData: FeatureCollection<GeoJSONLineString>) {
     const features = new GeoJSON().readFeatures(routeData, {
       dataProjection: "EPSG:4326",
       featureProjection: "EPSG:3006",

@@ -1,5 +1,11 @@
-import { MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
-import "./App.css";
+import {
+  MutableRefObject,
+  ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import Map from "ol/Map";
 import View from "ol/View";
@@ -24,19 +30,32 @@ import { outlinedStyle } from "./map-style";
 import Circle from "ol/style/Circle";
 import Fill from "ol/style/Fill";
 import Stroke from "ol/style/Stroke";
-import About from "./About";
 import { Poi, PoiGroup, usePois } from "./pois";
+import {
+  FeatureCollection,
+  LineString as GeoJSONLineString,
+  Point as GeoJSONPoint,
+} from "geojson";
+import "./index.css";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
 proj4.defs("EPSG:3006", "+proj=utm +zone=33 +ellps=GRS80 +units=m +no_defs");
 register(proj4);
 
-function App() {
+function App({
+  trail,
+  pois,
+  AboutComponent,
+}: {
+  trail: FeatureCollection<GeoJSONLineString>;
+  pois: FeatureCollection<GeoJSONPoint>;
+  AboutComponent: (props: { onClose: () => void }) => ReactNode;
+}) {
   const mapContainer: MutableRefObject<HTMLDivElement | null> = useRef(null);
   const [aboutOpen, setAboutOpen] = useState(true);
 
   const map = useLmMap(mapContainer);
-  const routeNetwork = useRouteNetwork(map);
+  const routeNetwork = useRouteNetwork(map, trail);
 
   const [visiblePoiGroups] = useState<Record<PoiGroup, boolean>>({
     basics: true,
@@ -44,7 +63,7 @@ function App() {
     transport: false,
   });
   const { waypoints, clearWaypoints, selectedSegment, selectedPoi } =
-    useWaypoints(map, mapContainer, routeNetwork, visiblePoiGroups);
+    useWaypoints(map, mapContainer, routeNetwork, pois, visiblePoiGroups);
 
   const route = useMemo(() => {
     if (routeNetwork && waypoints.length > 1) {
@@ -130,7 +149,7 @@ function App() {
           ) : selectedPoi ? (
             <Poi poi={selectedPoi} />
           ) : aboutOpen ? (
-            <About onClose={() => setAboutOpen(false)} />
+            <AboutComponent onClose={() => setAboutOpen(false)} />
           ) : null}
         </div>
       )}
@@ -208,11 +227,14 @@ function useLmMap(containerRef: MutableRefObject<HTMLDivElement | null>) {
   return map;
 }
 
-function useRouteNetwork(map: Map | null) {
+function useRouteNetwork(
+  map: Map | null,
+  trails: FeatureCollection<GeoJSONLineString>
+) {
   const [routeNetwork, setRouteNetwork] = useState<RouteNetwork | null>(null);
   useEffect(() => {
     if (map) {
-      const routeNetwork = new RouteNetwork();
+      const routeNetwork = new RouteNetwork(trails);
       map.addLayer(routeNetwork.layer);
       map
         .getView()
@@ -223,7 +245,7 @@ function useRouteNetwork(map: Map | null) {
         map.removeLayer(routeNetwork.layer);
       };
     }
-  }, [map]);
+  }, [map, trails]);
 
   return routeNetwork;
 }
@@ -241,6 +263,7 @@ function useWaypoints(
   map: Map | null,
   mapContainer: MutableRefObject<HTMLDivElement | null>,
   routeNetwork: RouteNetwork | null,
+  pois: FeatureCollection<GeoJSONPoint>,
   visiblePoiGroups: Record<PoiGroup, boolean>
 ) {
   const [selectedSegment, setSelectedSegment] = useState<Record<
@@ -249,7 +272,11 @@ function useWaypoints(
   > | null>(null);
   const [selectedPoi, setSelectedPoi] = useState<Feature | null>();
   const [waypoints, setWaypoints] = useState<Coordinate[]>([]);
-  const { getPoisAtPixel } = usePois(map, visiblePoiGroups);
+  const { getPoisAtPixel, setSelectedPoi: setHighlightedPoi } = usePois(
+    map,
+    pois,
+    visiblePoiGroups
+  );
 
   useEffect(() => {
     const containerElement = mapContainer.current;
@@ -260,12 +287,14 @@ function useWaypoints(
           const pois = getPoisAtPixel(e.pixel);
           if (pois.length > 0) {
             setSelectedPoi(pois[0]);
+            setHighlightedPoi(pois[0]);
             setSelectedSegment(null);
             routeNetwork.setHighlightedRef(null);
             return;
           }
 
           setSelectedPoi(null);
+          setHighlightedPoi(null);
           const segment = routeNetwork.getSegmentAtPixel(map, e.pixel);
           let ref: string | null = null;
           if (segment) {

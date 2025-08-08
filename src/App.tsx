@@ -30,7 +30,7 @@ import { outlinedStyle } from "./map-style";
 import Circle from "ol/style/Circle";
 import Fill from "ol/style/Fill";
 import Stroke from "ol/style/Stroke";
-import { Poi, PoiGroup, usePois } from "./pois";
+import { Poi, PoiGroup, PoiGroupSelector, usePois } from "./pois";
 import {
   FeatureCollection,
   LineString as GeoJSONLineString,
@@ -57,11 +57,14 @@ function App({
   const map = useLmMap(mapContainer);
   const routeNetwork = useRouteNetwork(map, trail);
 
-  const [visiblePoiGroups] = useState<Record<PoiGroup, boolean>>({
+  const [visiblePoiGroups, setVisiblePoiGroups] = useState<
+    Record<PoiGroup, boolean>
+  >({
     basics: true,
     food: false,
-    transport: false,
+    transport: true,
   });
+  const [poiGroupsOpen, setPoiGroupsOpen] = useState(false);
   const { waypoints, clearWaypoints, selectedSegment, selectedPoi } =
     useWaypoints(map, mapContainer, routeNetwork, pois, visiblePoiGroups);
 
@@ -154,7 +157,13 @@ function App({
         </div>
       )}
       <button
-        className="absolute bottom-0 right-0 m-1 p-1 bg-white shadow rounded"
+        className="absolute bottom-10 right-0 m-1 p-1 bg-white shadow rounded w-8"
+        onClick={() => setPoiGroupsOpen(true)}
+      >
+        <i className="fas fa-location-dot" />
+      </button>
+      <button
+        className="absolute bottom-0 right-0 m-1 p-1 bg-white shadow rounded w-8"
         onClick={() => setAboutOpen(true)}
       >
         <svg
@@ -172,6 +181,22 @@ function App({
           />
         </svg>
       </button>
+      {poiGroupsOpen ? (
+        <div className="absolute bottom-10 right-0 m-1 p-1 bg-white shadow rounded px-3 py-2">
+          <div className="flex flex-row items-start gap-3">
+            <PoiGroupSelector
+              visibleGroups={visiblePoiGroups}
+              setVisibleGroups={setVisiblePoiGroups}
+            />
+            <button
+              className="relative -top-2 left-2"
+              onClick={() => setPoiGroupsOpen(false)}
+            >
+              &times;
+            </button>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

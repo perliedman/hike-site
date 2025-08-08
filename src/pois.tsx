@@ -12,7 +12,8 @@ import Fill from "ol/style/Fill";
 import { Pixel } from "ol/pixel";
 import { FeatureCollection, Point } from "geojson";
 
-export type PoiGroup = "food" | "basics" | "transport";
+const poiGroups = ["food", "basics", "transport"] as const;
+export type PoiGroup = (typeof poiGroups)[number];
 
 export function usePois(
   map: Map | null,
@@ -112,6 +113,35 @@ export function Poi({ poi }: { poi: Feature }) {
           ...och {features.length - 5} fler saker
         </div>
       ) : null}
+    </div>
+  );
+}
+
+export function PoiGroupSelector({
+  visibleGroups,
+  setVisibleGroups,
+}: {
+  visibleGroups: Record<PoiGroup, boolean>;
+  setVisibleGroups: (g: Record<PoiGroup, boolean>) => void;
+}) {
+  return (
+    <div className="text-sm flex flex-col gap-2">
+      {poiGroups.map((g) => {
+        const id = `poi-group-${g}`;
+        return (
+          <div key={g}>
+            <input
+              type="checkbox"
+              checked={visibleGroups[g]}
+              onChange={(e) =>
+                setVisibleGroups({ ...visibleGroups, [g]: e.target.checked })
+              }
+              id={id}
+            />{" "}
+            <label htmlFor={id}>{groupName[g]}</label>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -226,4 +256,10 @@ const poiGroup: Record<string, PoiGroup> = {
   toilets: "basics",
   shelter: "basics",
   generic: "basics",
+};
+
+const groupName: Record<PoiGroup, string> = {
+  basics: "Vandring",
+  food: "Mat & Dryck",
+  transport: "Transport",
 };

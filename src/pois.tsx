@@ -33,8 +33,7 @@ export function usePois(
   const source = useMemo(() => new VectorSource(), []);
   useEffect(() => {
     const filteredFeatures = features.filter(
-      (f) =>
-        visibleGroups[amenityGroup[(f.get("amenity") as string | null) || ""]]
+      (f) => visibleGroups[poiGroup[(f.get("type") as string | null) || ""]]
     );
     source.clear();
     source.addFeatures(filteredFeatures);
@@ -49,11 +48,10 @@ export function usePois(
         const features = feature.get("features") as Feature[];
         const size = features.length;
         if (!size || size === 1) {
-          const amenity =
-            (features[0].get("amenity") as string | null) || "generic";
+          const type = (features[0].get("type") as string | null) || "generic";
           const style =
             selectedPoi.current === feature ? selectedPoiStyle : poiStyle;
-          style.getText()?.setText(icon[amenity] || icon["generic"]);
+          style.getText()?.setText(icon[type] || icon["generic"]);
           return style;
         }
         const style =
@@ -96,15 +94,15 @@ export function Poi({ poi }: { poi: Feature }) {
       {features.slice(0, features.length > 6 ? 5 : 6).map((poi) => {
         let title: string;
         const name = poi.get("name") as string | null;
-        const amenity = poi.get("amenity") as string;
+        const type = poi.get("type") as string;
         if (name) {
-          title = `${name} (${amenityName[amenity]})`;
+          title = `${name} (${typeName[type]})`;
         } else {
-          title = amenityName[amenity];
+          title = typeName[type];
         }
         return (
           <div className="font-bold text-lg">
-            <i className="fas mr-3">{icon[amenity]}</i>
+            <i className="fas mr-3">{icon[type]}</i>
             {title}
           </div>
         );
@@ -192,12 +190,13 @@ const icon: Record<string, string> = {
   bench: "\uf4b8",
   picnic_table: "\ue32d",
   parking: "\uf540",
+  public_transport: "\uf55e",
   toilets: "\uf7bd",
   shelter: "\ue537",
   generic: "\uf6ec",
 };
 
-const amenityName: Record<string, string> = {
+const typeName: Record<string, string> = {
   cafe: "Café",
   restaurant: "Restaurang",
   pub: "Pub",
@@ -207,12 +206,13 @@ const amenityName: Record<string, string> = {
   bench: "Bänk",
   picnic_table: "Bord",
   parking: "Parkering",
+  public_transport: "Kollektivtrafik",
   toilets: "Toalett",
   shelter: "Vindskydd",
   generic: "",
 };
 
-const amenityGroup: Record<string, PoiGroup> = {
+const poiGroup: Record<string, PoiGroup> = {
   cafe: "food",
   restaurant: "food",
   pub: "food",
@@ -222,6 +222,7 @@ const amenityGroup: Record<string, PoiGroup> = {
   bench: "basics",
   picnic_table: "basics",
   parking: "transport",
+  public_transport: "transport",
   toilets: "basics",
   shelter: "basics",
   generic: "basics",

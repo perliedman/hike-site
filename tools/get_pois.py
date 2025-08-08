@@ -4,7 +4,7 @@ from shapely.geometry import Point, Polygon
 import json
 
 # --- CONFIGURATION ---
-GEOJSON_FILE = "src/data/skaneleden.json"  # Replace with your path
+GEOJSON_FILE = "src/data/trail.json"  # Replace with your path
 BUFFER_DISTANCE_METERS = 250
 AMENITY_FILTER = [
     "cafe",
@@ -19,17 +19,45 @@ AMENITY_FILTER = [
     "picnic_table",
     "parking",
 ]
+TRANSPORT_FILTERS = [
+    ("highway", "bus_stop"),
+    ("railway", "station"),
+    ("railway", "tram_stop"),
+    ("railway", "halt"),
+]
+
+
+def poi_type(tags):
+    if "amenity" in tags:
+        return tags["amenity"]
+    elif any([tags.get(tag) == value for tag, value in TRANSPORT_FILTERS]):
+        return "public_transport"
 
 
 def poi_filter(poi):
     tags = poi.get("tags", {})
     amenity = tags.get("amenity")
-    return amenity != "shelter" or tags.get("shelter_type") in [
-        "picnic_shelter",
-        "weather_shelter",
-        "lean_to",
-        "basic_hut",
-    ]
+    if amenity == "shelter":
+        return tags.get("shelter_type") in [
+            "picnic_shelter",
+            "weather_shelter",
+            "lean_to",
+            "basic_hut",
+        ]
+    elif amenity == "parking":
+        access = tags.get("access")
+        return access is None or access in ["yes", "permissive"]
+
+    return True
+
+
+def build_query_blocks(filters, miny, minx, maxy, maxx):
+    query_parts = []
+    for key, value in filters:
+        for t in ["node", "way", "relation"]:
+            part = f'{t}["{key}"="{value}"]({miny},{minx},{maxy},{maxx});'
+            query_parts.append(part)
+    return "\n".join(query_parts)
 
 
 # --- STEP 1: Load trail and buffer it ---
@@ -47,16 +75,12 @@ minx, miny, maxx, maxy = buffer_union.total_bounds
 # --- STEP 2: Query Overpass for amenities in bbox ---
 # Build Overpass query
 overpass_url = "https://overpass-api.de/api/interpreter"
-amenity_filters = "".join(
-    f'node["amenity"="{a}"]({miny},{minx},{maxy},{maxx});' for a in AMENITY_FILTER
-)
 
 query = f"""
 [out:json][timeout:60];
 (
-  {''.join(f'node["amenity"="{a}"]({miny},{minx},{maxy},{maxx});' for a in AMENITY_FILTER)}
-  {''.join(f'way["amenity"="{a}"]({miny},{minx},{maxy},{maxx});' for a in AMENITY_FILTER)}
-  {''.join(f'relation["amenity"="{a}"]({miny},{minx},{maxy},{maxx});' for a in AMENITY_FILTER)}
+  {build_query_blocks([('amenity', a) for a in AMENITY_FILTER], miny, minx, maxy, maxx)}
+  {build_query_blocks(TRANSPORT_FILTERS, miny, minx, maxy, maxx)}
 );
 out body geom;
 """
@@ -69,6 +93,7 @@ features = []
 for el in [el for el in data["elements"] if poi_filter(el)]:
     geometry_type = el["type"]
     tags = el.get("tags", {})
+    tags["type"] = poi_type(tags)
 
     if geometry_type == "node":
         pt = Point(el["lon"], el["lat"])
@@ -107,9 +132,7 @@ output_geojson = {
     "features": features,
 }
 
-with open("src/data/amenities.json", "w") as f:
+with open("src/data/pois.json", "w") as f:
     json.dump(output_geojson, f, indent=2)
 
-print(
-    f"Found {len(features)} nearby amenities within {BUFFER_DISTANCE_METERS}m of trail."
-)
+print(f"Found {len(features)} nearby POIs within {BUFFER_DISTANCE_METERS}m of trail.")

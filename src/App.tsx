@@ -105,17 +105,20 @@ function App({
       {showInfo && (
         <div className="absolute top-0 left-0 right-0 p-4 bg-white flex flex-row justify-between items-center space-x-4 shadow">
           {route ? (
-            <>
-              <div className="text-lg">
-                Planerad tur:{" "}
-                <span className="font-bold">
-                  {route.routeDistance.toFixed(1)} km
-                </span>
+            <div className="flex flex-col gap-3 w-full">
+              <div className="flex flex-row justify-between items-center">
+                <div className="text-lg">
+                  Planerad tur:{" "}
+                  <span className="font-bold">
+                    {route.routeDistance.toFixed(1)} km
+                  </span>
+                </div>
+                <button onClick={clearWaypoints} className="text-2xl">
+                  ×
+                </button>
               </div>
-              <button onClick={clearWaypoints} className="text-2xl">
-                ×
-              </button>
-            </>
+              {selectedPoi ? <Poi poi={selectedPoi} /> : null}
+            </div>
           ) : waypoints.length > 1 ? (
             <>
               <div>Kunde inte hitta en väg mellan de här punkterna 🤔</div>{" "}
